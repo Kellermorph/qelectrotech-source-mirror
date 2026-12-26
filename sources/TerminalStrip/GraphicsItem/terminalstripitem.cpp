@@ -473,6 +473,12 @@ void TerminalStripItem::connectStrip(TerminalStrip *strip)
 				&projectDataBase::dataBaseUpdated, this, [this] {
 					if (QetSettings::stripCableCoreTargetsShown()) stripChanged();
 				}, Qt::QueuedConnection);
+				//The settings of the project's terminal plan -- the
+				//layout, the order of the levels -- redraw this plan
+			m_strip_connections << connect(
+				&project->projectPropertiesHandler().terminalStripLayoutHandler(),
+				&TerminalStripLayoutsHandler::changed,
+				this, &TerminalStripItem::stripChanged);
 		}
 	}
 }

@@ -86,8 +86,23 @@ void TerminalStripProjectConfigPage::initWidgets()
 	break_layout_->addWidget(m_break_width_spin);
 	break_layout_->addStretch();
 
+		//The levels of a multi-level terminal are drawn foot first,
+		//the way they are numbered: the project may ask for the other
+		//order, the highest level at the left
+	m_reverse_check = new QCheckBox(tr("Reverse the level order"), this);
+	m_reverse_check->setChecked(handler_.reverseLevels());
+	m_reverse_check->setToolTip(tr(
+		"Draw the levels of a multi-level terminal highest first, from "
+		"the left, rather than foot first. The height of a level does "
+		"not change with it: the foot of the block keeps its size and "
+		"stands at the other end then."));
+	auto reverse_layout_ = new QHBoxLayout;
+	reverse_layout_->addWidget(m_reverse_check);
+	reverse_layout_->addStretch();
+
 	auto v_layout = new QVBoxLayout { this };
 	v_layout->addLayout(break_layout_);
+	v_layout->addLayout(reverse_layout_);
 	v_layout->addWidget(m_layout_editor);
 	setLayout(v_layout);
 }
@@ -101,4 +116,6 @@ void TerminalStripProjectConfigPage::applyProjectConf()
 	project()->projectPropertiesHandler().terminalStripLayoutHandler().setStripBreak(
 				m_break_check->isChecked(),
 				m_break_width_spin->value());
+	project()->projectPropertiesHandler().terminalStripLayoutHandler().setReverseLevels(
+				m_reverse_check->isChecked());
 }

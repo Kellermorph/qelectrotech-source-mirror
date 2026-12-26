@@ -33,8 +33,10 @@
 #include <QComboBox>
 #include <QDomDocument>
 #include <QFile>
+#include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSignalSpy>
@@ -76,6 +78,69 @@ class tst_terminalstripbreak : public QObject
 	static QSharedPointer<TerminalStripDrawer::AbstractTerminalStripInterface> interfaceOf(TerminalStrip *strip)
 	{
 		return QSharedPointer<TerminalStripDrawer::TrueTerminalStrip>::create(strip);
+	}
+
+		//A strip with one block of two levels beside two single
+		//terminals: the block is what the order of the levels is for
+	static TerminalStrip *multiLevelStripOf(QETProject &project, const QString &name)
+	{
+		TerminalStrip *strip_ = project.newTerminalStrip(QString(), QString(), name);
+		QVector<QSharedPointer<RealTerminal>> spares_;
+		for (int i = 0 ; i < 4 ; ++i) {
+			ElementData spare_data;
+			spare_data.m_informations.addValue(QStringLiteral("label"),
+											  name + QStringLiteral(":%1").arg(i + 1));
+			spares_ << RealTerminal::createSpare(spare_data);
+		}
+		strip_->addAndGroupTerminals({{spares_.at(0), spares_.at(1)},
+									  {spares_.at(2)},
+									  {spares_.at(3)}});
+		return strip_;
+	}
+
+		//Whether two drawings of the same strip came out differently
+	static bool differs(const QImage &first, const QImage &second)
+	{
+		if (first.size() != second.size()) {
+			return true;
+		}
+		for (int y = 0 ; y < first.height() ; ++y) {
+			for (int x = 0 ; x < first.width() ; ++x) {
+				if (first.pixel(x, y) != second.pixel(x, y)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+		//The x of the column which reaches highest and lowest in the
+		//drawing -- the foot of a multi-level block is the tallest one,
+		//so where it stands says which way round the block is drawn
+	static int tallestInkColumnX(const QImage &image)
+	{
+		int best_x{-1};
+		int best_span{-1};
+		for (int x = 0 ; x < image.width() ; ++x)
+		{
+			int top{-1};
+			int bottom{-1};
+			for (int y = 0 ; y < image.height() ; ++y)
+			{
+				if (image.pixel(x, y) == qRgb(255, 255, 255)) {
+					continue;
+				}
+				if (top < 0) {
+					top = y;
+				}
+				bottom = y;
+			}
+			if (top >= 0 && bottom - top > best_span) {
+				best_span = bottom - top;
+				best_x = x;
+			}
+		}
+		return best_x;
 	}
 
 		//The width the drawing of the first @p count terminals of
@@ -299,6 +364,102 @@ class tst_terminalstripbreak : public QObject
 		const QDomDocument document_ = project.toXml();
 		const QStringList foreign_ = projectDataBase::foreignChildren(document_.documentElement(), false);
 		QVERIFY2(foreign_.isEmpty(), qPrintable(foreign_.join(QLatin1Char('\n'))));
+	}
+
+		//The order of the levels is read back with the choice asked
+		//for, off in a file from before it existed, and known of this
+		//QET rather than kept as a foreign block
+	void theLevelOrderSettingRoundTripsInTheProjectFile()
+	{
+			//A project which never asked for it writes no such element
+		{
+			QETProject plain_;
+			stripOf(plain_, QStringLiteral("X1"), 4);
+			QVERIFY(!plain_.projectPropertiesHandler().terminalStripLayoutHandler().reverseLevels());
+			QVERIFY2(!plain_.toXml().toString().contains(QStringLiteral("<reverse_levels")),
+					 "what was never asked for is not written");
+		}
+
+		const QString path_ = m_dir.filePath(QStringLiteral("order.qet"));
+		{
+			QETProject project;
+			stripOf(project, QStringLiteral("X1"), 4);
+			auto &handler_ = project.projectPropertiesHandler().terminalStripLayoutHandler();
+			QVERIFY(!handler_.reverseLevels());
+			handler_.setReverseLevels(true);
+
+				//What this QET writes is of this QET: an order which
+				//was kept as foreign would not last past a save
+			const QDomDocument document_ = project.toXml();
+			const QStringList foreign_ = projectDataBase::foreignChildren(document_.documentElement(), false);
+			QVERIFY2(foreign_.isEmpty(), qPrintable(foreign_.join(QLatin1Char('\n'))));
+
+			project.setFilePath(path_);
+			QVERIFY(project.write().isOk());
+		}
+
+		QETProject again_(path_);
+		QCOMPARE(again_.state(), QETProject::Ok);
+		QVERIFY(again_.projectPropertiesHandler().terminalStripLayoutHandler().reverseLevels());
+
+			//A file from before it knew it has no such element, and
+			//its levels are drawn the way every older file draws them
+		const QString old_ = m_dir.filePath(QStringLiteral("oldorder.qet"));
+		{
+			QFile file_(path_);
+			QVERIFY(file_.open(QIODevice::ReadOnly | QIODevice::Text));
+			QString text_{QString::fromUtf8(file_.readAll())};
+			const qsizetype at_{text_.indexOf(QStringLiteral("<reverse_levels"))};
+			QVERIFY(at_ >= 0);
+			text_.remove(at_, text_.indexOf(QLatin1Char('>'), at_) - at_ + 1);
+			QFile old_file_(old_);
+			QVERIFY(old_file_.open(QIODevice::WriteOnly | QIODevice::Text));
+			old_file_.write(text_.toUtf8());
+		}
+		QETProject old_project_(old_);
+		QCOMPARE(old_project_.state(), QETProject::Ok);
+		QVERIFY(!old_project_.projectPropertiesHandler().terminalStripLayoutHandler().reverseLevels());
+	}
+
+		//The levels of a multi-level terminal are drawn highest first
+		//when the project asks for it -- in both drawing styles, which
+		//work their geometry out apart from each other -- and the foot
+		//of the block keeps its height whichever end it stands at
+	void theLevelOrderIsReversedWhenTheProjectAsksForIt()
+	{
+		QETProject project;
+		auto *strip_ = multiLevelStripOf(project, QStringLiteral("X1"));
+		QVERIFY(strip_);
+		auto &handler_ = project.projectPropertiesHandler().terminalStripLayoutHandler();
+		const auto pattern_ = handler_.defaultLayout();
+
+		const auto draw_ = [strip_, pattern_](TerminalStripLayoutPattern::DrawStyle style) {
+			QImage image_{600, 300, QImage::Format_ARGB32};
+			image_.fill(Qt::white);
+			QPainter painter_{&image_};
+			TerminalStripDrawer::TerminalStripDrawer drawer_{interfaceOf(strip_), pattern_};
+			drawer_.setDrawStyle(style);
+			drawer_.paint(&painter_);
+			return image_;
+		};
+
+		for (const auto style_ : {TerminalStripLayoutPattern::DrawStyle::Schematic,
+								  TerminalStripLayoutPattern::DrawStyle::RealisticPushIn})
+		{
+			QVERIFY(!handler_.reverseLevels());
+			const QImage foot_first_ = draw_(style_);
+				//Read at every drawing, so a change takes effect
+				//without the plan being opened again
+			handler_.setReverseLevels(true);
+			const QImage highest_first_ = draw_(style_);
+			handler_.setReverseLevels(false);
+
+			QVERIFY2(!foot_first_.isNull(), "the strip is drawn at all");
+			QVERIFY2(differs(foot_first_, highest_first_),
+					 "the levels are drawn in the other order when the project asks for it");
+			QVERIFY2(tallestInkColumnX(highest_first_) > tallestInkColumnX(foot_first_),
+					 "the foot of the block keeps its height and stands at the other end");
+		}
 	}
 
 		//Without a break the list holds one line per strip, 1 of 1
