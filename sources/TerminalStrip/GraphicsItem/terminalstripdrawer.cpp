@@ -310,6 +310,7 @@ struct TargetBox
 	int first{-1};          ///<First terminal of the cable, in the cells
 	QVector<QString> lines; ///<One line per field, empty when there is no box
 	bool core_targets{false};
+	QFont font;             ///<Font the lines are written with
 	qreal bar_2_y{0};       ///<Cross bar the cable ends on
 	qreal end_zone{0};      ///<Where the settings alone would put that bar
 	qreal cable_x{0};       ///<Middle of the cable the box hangs on
@@ -590,6 +591,8 @@ TypePlaces typePlaces(const QVector<CableCell> &cells,
  * already placed is set just low enough to stand clear of it, its stub
  * drawn longer. Two cables of one strip therefore never write their
  * boxes the one over the other, and no text is ever cut down to fit.
+ * A box the layout turns on its side is as wide as its lines are high
+ * and as high as the longest of them: it is the strip which gets longer.
  * @return one entry per cable which has something to name at its end
  */
 QVector<TargetBox> targetBoxes(const QVector<CableCell> &cells,
@@ -611,6 +614,7 @@ QVector<TargetBox> targetBoxes(const QVector<CableCell> &cells,
 		return boxes;
 	}
 	constexpr qreal box_gap{2};
+	const bool on_its_side{pattern.m_cable_target_rotation % 180 != 0};
 
 	auto first{0};
 	while (first < cells.size())
@@ -674,13 +678,18 @@ QVector<TargetBox> targetBoxes(const QVector<CableCell> &cells,
 
 		if (!box.lines.isEmpty())
 		{
-			const QFontMetricsF metrics{box.core_targets ? font
-				: boxFont(font, box.lines, end_length - stub)};
-			box.width = qMax<qreal>(box.max_x - box.min_x, 16);
+			box.font = box.core_targets || on_its_side ? font
+				: boxFont(font, box.lines, end_length - stub);
+			const QFontMetricsF metrics{box.font};
+			box.width = on_its_side ? 16
+				: qMax<qreal>(box.max_x - box.min_x, 16);
 			for (const QString &line_ : std::as_const(box.lines)) {
 				box.width = qMax(box.width, metrics.horizontalAdvance(line_) + 6);
 			}
 			box.height = metrics.height() * box.lines.size() + 4;
+			if (on_its_side) {
+				std::swap(box.width, box.height);
+			}
 			box.top = box.bar_2_y + stub;
 			if (minimum_box_depth > 0) {
 				box.top = qMax(box.top, minimum_box_depth + box_gap);
@@ -894,23 +903,31 @@ void drawCables(QPainter *painter, const QVector<CableCell> &cells,
 				//end zone when another box of this strip was in its way
 			draw_line(cable_x, bar_2_y, cable_x, box.top);
 
-				//The font of the drawing, shrunk only while the lines do not
-				//fit the height the settings leave for the box
-			const QFont box_font{box.core_targets ? painter->font()
-				: boxFont(painter->font(), box.lines, end_length - stub)};
-			const QFontMetricsF box_metrics{box_font};
+			const QFontMetricsF box_metrics{box.font};
 			const QRectF box_rect{cable_x - box.width / 2,
 								  above ? y(box.bottom()) : box.top,
 								  box.width, box.height};
 
 			painter->save();
-			painter->setFont(box_font);
+			painter->setFont(box.font);
 			painter->drawRect(box_rect);
+				//The lines turn around the middle of the box, which is
+				//already drawn the way it stands
+			QRectF text_rect{box_rect};
+			if (pattern.m_cable_target_rotation != 0)
+			{
+				painter->translate(box_rect.center());
+				painter->rotate(pattern.m_cable_target_rotation);
+				const QSizeF size{pattern.m_cable_target_rotation % 180 != 0
+						? box_rect.size().transposed() : box_rect.size()};
+				text_rect = QRectF{QPointF{-size.width() / 2,
+										   -size.height() / 2}, size};
+			}
 			for (auto i = 0 ; i < box.lines.size() ; ++i)
 			{
-				painter->drawText(QRectF{box_rect.left() + 3,
-										  box_rect.top() + 2 + i * box_metrics.height(),
-										  box_rect.width() - 6, box_metrics.height()},
+				painter->drawText(QRectF{text_rect.left() + 3,
+										  text_rect.top() + 2 + i * box_metrics.height(),
+										  text_rect.width() - 6, box_metrics.height()},
 								  Qt::AlignCenter,
 								  box.lines.at(i));
 			}
@@ -2308,11 +2325,15 @@ QRectF Helpers::coreTargetBoxBounds(const QVector<CableCell> &cells,
 	}
 	const bool sides = std::any_of(cells.cbegin(), cells.cend(),
 			[](const auto &cell) { return cell.name_past_wires; });
-	if (!sides && !QetSettings::stripCableCoreTargetsShown()) return bounds;
+	const bool turned{pattern.m_cable_target_rotation != 0};
+	if (!sides && !turned && !QetSettings::stripCableCoreTargetsShown()) {
+		return bounds;
+	}
 	for (const auto &box : ::TerminalStripDrawer::targetBoxes(
 			 cells, pattern, pattern.font(), minimum_box_depth)) {
-			//A box is wider than its terminal when its text is
-		if (box.core_targets || sides) {
+			//A box is wider than its terminal when its text is, or when
+			//it stands on its side with several lines
+		if (box.core_targets || sides || turned) {
 			bounds = bounds.united(QRectF{box.cable_x - box.width / 2,
 										 box.top, box.width, box.height});
 		}

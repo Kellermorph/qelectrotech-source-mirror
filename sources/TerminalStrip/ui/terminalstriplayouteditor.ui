@@ -564,6 +564,44 @@
         </property>
        </widget>
       </item>
+      <item row="10" column="7">
+       <layout class="QHBoxLayout" name="m_cable_target_layout">
+        <item>
+         <widget class="QLabel" name="label_cable_target">
+          <property name="text">
+           <string>Rotate target</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="m_cable_target_rotation_cb">
+          <property name="toolTip">
+           <string>Turn the box naming where each cable goes, with its text, clockwise.</string>
+          </property>
+          <item>
+           <property name="text">
+            <string notr="true">0°</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string notr="true">90°</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string notr="true">180°</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string notr="true">270°</string>
+           </property>
+          </item>
+         </widget>
+        </item>
+       </layout>
+      </item>
       <item row="11" column="2">
        <widget class="QLabel" name="label_draw_style">
         <property name="text">

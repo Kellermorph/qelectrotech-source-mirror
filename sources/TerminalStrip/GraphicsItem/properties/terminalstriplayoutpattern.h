@@ -141,6 +141,10 @@ class TerminalStripLayoutPattern
 			//Write the type of the cable ("NYM-J 3x1,5") at the other side
 			//of its line than its name. Off: the name only, as it always was
 		bool m_cable_type_shown{false};
+			//How far the box naming where a cable goes is turned, with its
+			//text: 0, 90, 180 or 270 degrees, clockwise. 0: lying, as it
+			//always was
+		int m_cable_target_rotation{0};
         qreal m_bridge_point_d{5};
         QVector<qreal> m_bridge_point_y_offset{50,70,90,110};
 

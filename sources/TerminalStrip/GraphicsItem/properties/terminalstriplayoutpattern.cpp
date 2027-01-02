@@ -257,6 +257,10 @@ QDomElement TerminalStripLayoutPattern::toXml(QDomDocument &document) const
 	if (m_cable_type_shown) {
 		element.setAttribute(QStringLiteral("cable_type_shown"), 1);
 	}
+	if (m_cable_target_rotation != 0) {
+		element.setAttribute(QStringLiteral("cable_target_rotation"),
+							 m_cable_target_rotation);
+	}
 
 	element.setAttribute(QStringLiteral("bridge_point_d"), m_bridge_point_d);
 	for (auto i = 0; i < m_bridge_point_y_offset.size(); ++i) {
@@ -328,6 +332,12 @@ void TerminalStripLayoutPattern::fromXml(const QDomElement &layout_element)
 	m_cable_end_length = realFromXml(layout_element, QStringLiteral("cable_end_length"), m_cable_end_length);
 	m_cable_type_shown = layout_element.attribute(
 				QStringLiteral("cable_type_shown")).toInt() != 0;
+		//Only the quarter turns are drawn, anything else is no turn
+	const int rotation_ = layout_element.attribute(
+				QStringLiteral("cable_target_rotation")).toInt();
+	m_cable_target_rotation =
+			(rotation_ == 90 || rotation_ == 180 || rotation_ == 270)
+			? rotation_ : 0;
 
 	m_bridge_point_d = realFromXml(layout_element, QStringLiteral("bridge_point_d"), m_bridge_point_d);
 	for (auto i = 0; i < m_bridge_point_y_offset.size(); ++i) {

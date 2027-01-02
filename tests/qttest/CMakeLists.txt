@@ -898,6 +898,10 @@ qet_add_app_test(tst_terminalplanxref tst_terminalplanxref.cpp)
 # The type of the cables on the terminal plans: set for the project, off by
 # default.
 qet_add_app_test(tst_terminalplancabletype tst_terminalplancabletype.cpp)
+# The box naming where a cable goes on the terminal plans, turned by quarter
+# turns: set for the project, lying by default.
+qet_add_app_test(tst_terminalplantargetrotation
+	tst_terminalplantargetrotation.cpp)
 # The clamping point of each wire of a terminal block (issue #2136): the
 # manager and terminal list columns, and the plans' setting, off by default.
 qet_add_app_test(tst_terminalclamping tst_terminalclamping.cpp)

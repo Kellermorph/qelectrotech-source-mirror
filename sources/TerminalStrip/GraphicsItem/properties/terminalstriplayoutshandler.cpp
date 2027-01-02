@@ -38,8 +38,8 @@ QSharedPointer<TerminalStripLayoutPattern> TerminalStripLayoutsHandler::defaultL
  * The default layout of the plan of a connector (a plug or a socket).
  * It is the default layout with a wider header, which says the name, the
  * kind and the device type of the connector, one on each line. It is worked
- * out, never saved: only its font, and whether the type of the cables is
- * shown, follow the default layout's.
+ * out, never saved: only its font, whether the type of the cables is
+ * shown and how their targets are turned follow the default layout's.
  * @return the layout shared by the plans of the connectors
  */
 QSharedPointer<TerminalStripLayoutPattern> TerminalStripLayoutsHandler::connectorLayout()
@@ -51,6 +51,8 @@ QSharedPointer<TerminalStripLayoutPattern> TerminalStripLayoutsHandler::connecto
 	}
 	m_connector_layout->setFont(m_default_layout->font());
 	m_connector_layout->m_cable_type_shown = m_default_layout->m_cable_type_shown;
+	m_connector_layout->m_cable_target_rotation =
+			m_default_layout->m_cable_target_rotation;
 	return m_connector_layout;
 }
 

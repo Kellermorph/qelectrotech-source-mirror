@@ -85,6 +85,17 @@ namespace TerminalStripDrawer
 				return m_wire;
 			}
 
+				//An example target, to see how the layout draws it
+			using AbstractRealTerminalInterface::cableTarget;
+			QVector<QString> cableTarget() const override
+			{
+				if (m_cable.isEmpty()) {
+					return {};
+				}
+				return {QStringLiteral("INST"), QStringLiteral("LOC"),
+						QStringLiteral("M1")};
+			}
+
 			QVector<CableConnection> cableConnections() const override
 			{
 				auto cables = AbstractRealTerminalInterface::cableConnections();
